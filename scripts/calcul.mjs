@@ -91,13 +91,13 @@ export function calculeaza(b, acum = Date.now()) {
       t: m.t, n: m.n, g: m.g, cg: m.cg, p: x.p, cap: x.cap, circ: x.circ, tot: x.max > 0 && x.max >= x.tot ? x.max : x.tot, d24: x.d24,
       baza: P.map((n) => rot(laZi(rp, u - n) ?? rp.find((q) => q != null), 8)), // prețul în BTC de acum n zile, pentru calculul live
       tanara: P.map((n) => (laZi(rp, u - n) == null ? Z0 + rp.findIndex((q) => q != null) : null)), // moneda e mai nouă decât perioada: de când are preț
-      scor: rot(scor[u], 4), ds: P.map((n) => (scor[u] == null || scor[u - n] == null ? null : rot(scor[u] - scor[u - n], 3))),
+      scor: rot(scor[u], 7), ds: P.map((n) => (scor[u] == null || scor[u - n] == null ? null : rot(scor[u] - scor[u - n], 7))),
       ss: coada(scor, 3), sr: rp.slice(-N).filter((_, i) => (N - 1 - i) % 5 === 0).map((y) => rot(y / (laZi(rp, u - 365) || rp.find((q) => q != null)), 4)),
       semnale, taxeZi: rot(f7, 4), fc: m.lant ? 'stablecoin' : 'depuși', fd: m.org ? 'comituri' : 'oameni',
     });
     const tranz = al(b.tranzactii[m.t]);
     pagini[m.t] = {
-      t: m.t, z0: Z1 - N + 1, pret: coada(pret, 5), btc: coada(btc, 6), scor: coada(scor, 4),
+      t: m.t, z0: Z1 - N + 1, pret: coada(pret, 5), btc: coada(btc, 6), scor: coada(scor, 6),
       note: Object.fromEntries(active.map((k) => [k, coada(pline[k], 3)])),
       taxe: coada(taxe, 4), adrese: plin(adrese) ? coada(adrese, 5) : null, felAdrese: m.t === 'SUI' || m.t === 'NEAR' ? 'tranzacții' : 'adrese',
       tranzactii: plin(tranz) && m.t !== 'SUI' ? coada(tranz, 5) : null, sold: plin(sold) ? coada(umple(sold, 5), 6) : null, detinatori: plin(det) ? coada(det, 7) : null,
