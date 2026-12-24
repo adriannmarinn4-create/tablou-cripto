@@ -87,10 +87,10 @@ export function calculeaza(b, acum = Date.now()) {
     const rel = pret.map((x, i) => (x > 0 && btc[i] > 0 ? x / btc[i] : null)), rp = umple(rel, 4);
     const f7 = media(fereastra(taxe, taxe.findLastIndex((x) => x != null), 7));
     const x = b.piata[m.t] || {}, sold = al(b.cuSold[m.t]), det = al(b.detinatori[m.t]), oi = al(b.oi[m.t]).map((v, i) => (v > 0 && pret[i] > 0 ? v / pret[i] : null));
-    const sch = (a, n) => { const s = umple(a, 5), v = s.at(-1), w = laZi(s, u - n); return v != null && w ? rot((v / w - 1) * 100, 4) : null; };
     monede.push({
       t: m.t, n: m.n, g: m.g, cg: m.cg, p: x.p, cap: x.cap, circ: x.circ, tot: x.max > 0 && x.max >= x.tot ? x.max : x.tot, d24: x.d24,
-      rel: P.map((n) => sch(rel, n)), baza: P.map((n) => rot(laZi(rp, u - n), 8)), // raportul față de BTC de acum n zile, pentru calculul live
+      baza: P.map((n) => rot(laZi(rp, u - n) ?? rp.find((q) => q != null), 8)), // prețul în BTC de acum n zile, pentru calculul live
+      tanara: P.map((n) => (laZi(rp, u - n) == null ? Z0 + rp.findIndex((q) => q != null) : null)), // moneda e mai nouă decât perioada: de când are preț
       scor: rot(scor[u], 4), ds: P.map((n) => (scor[u] == null || scor[u - n] == null ? null : rot(scor[u] - scor[u - n], 3))),
       ss: coada(scor, 3), sr: rp.slice(-N).filter((_, i) => (N - 1 - i) % 5 === 0).map((y) => rot(y / (laZi(rp, u - 365) || rp.find((q) => q != null)), 4)),
       semnale, taxeZi: rot(f7, 4), fc: m.lant ? 'stablecoin' : 'depuși', fd: m.org ? 'comituri' : 'oameni',

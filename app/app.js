@@ -7,7 +7,7 @@ const tine = { ia(k, d) { try { return JSON.parse(localStorage.getItem('tc-' + k
 const S = { date: null, pag: {}, viu: null, per: tine.ia('per', 1), sel: tine.ia('sel', 'ETH'), grup: 'Toate', sort: 'scor' };
 
 // ---------------------------------------------------------------- scrierea numerelor
-const NB = '\u00a0', nf = (v, d = 0) => new Intl.NumberFormat('ro-RO', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v).replace('-', '−');
+const NB = '\u00a0', nf = (v, d = 0) => { const t = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v); return /^-[0.,]*$/.test(t) ? t.slice(1) : t.replace('-', '−'); };
 const de = (n) => { const a = Math.abs(n) % 100; return Math.abs(n) >= 20 && (a >= 20 || a === 0) ? ' de' : ''; };
 const puncte = (n) => (Math.abs(n) === 1 ? '1 punct' : `${nf(Math.abs(n))}${de(n)} puncte`);
 const cifre = (v) => (v >= 100 ? 0 : v >= 10 ? 1 : 2);
@@ -20,7 +20,9 @@ const ora = (t) => new Date(t).toLocaleTimeString('ro-RO', { hour: '2-digit', mi
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const tri = (v) => (v > 0 ? '<svg class="tri sus" viewBox="0 0 12 11" aria-hidden="true"><path d="M6 0L12 11H0Z" fill="currentColor"/></svg>' : v < 0 ? '<svg class="tri jos" viewBox="0 0 12 11" aria-hidden="true"><path d="M6 11L0 0H12Z" fill="currentColor"/></svg>' : '<svg class="tri" viewBox="0 0 12 11" aria-hidden="true"><path d="M1 4.5H11V6.5H1Z" fill="currentColor"/></svg>');
 const cul = (v) => (v > 0 ? 'sus' : v < 0 ? 'jos' : 'neutru');
-const fata = (r) => (Math.abs(r) < 1.5 ? 'cât de obicei' : `cu ${nf(Math.abs(r))}% ${r > 0 ? 'peste' : 'sub'} obișnuit`);
+const fata = (r) => (Math.abs(r) < 1.5 ? 'cât de obicei' : r >= 150 ? `de ${nf(1 + r / 100, 1)} ori mai mult decât de obicei` : `cu ${nf(Math.abs(r))}% ${r > 0 ? 'peste' : 'sub'} obișnuit`);
+const pc = (t) => (t.endsWith('.') ? t : t + '.'), lista = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' și ' + a.at(-1));
+const numeV = (x) => { const n = (x.nume.length > 48 ? x.tag : x.nume).replace(/-[0-9a-f]{8}-[0-9a-f-]{20,}/, ''); return /^v?\d/.test(n) ? `${x.repo.split('/')[1]} ${n}` : n; };
 
 // ---------------------------------------------------------------- valori calculate
 const dScor = (m, i = S.per) => (m.ds[i] == null ? null : Math.round(m.scor) - Math.round(m.scor - m.ds[i]));
@@ -43,7 +45,7 @@ function poveste(m) {
   const miscare = d == null ? '' : d === 0 ? `, la fel ca ${ACUM[S.per]}` : `, cu ${puncte(d)} mai ${d > 0 ? 'sus' : 'jos'} decât ${ACUM[S.per]}`;
   let cauza = '';
   if (d) { const x = m.semnale.filter((q) => q.s != null && Math.sign(q.d[S.per]) === Math.sign(d)).sort((a, b) => Math.abs(b.d[S.per]) - Math.abs(a.d[S.per]))[0]; if (x) cauza = ` Cel mai mult ${spune(SEMNAL[x.k][d > 0 ? 'sus' : 'jos'], m)}.`; }
-  const pret = r === 0 ? ` Prețul a mers la fel ca Bitcoin ${INPER[S.per]}` : ` Prețul a mers cu ${nf(Math.abs(r))}% mai ${r > 0 ? 'bine' : 'slab'} decât Bitcoin`;
+  const pret = r === 0 ? ` Prețul a mers la fel ca Bitcoin ${deCand(m)}` : r >= 300 ? ` Prețul a crescut de ${nf(1 + r / 100)}${de(Math.round(1 + r / 100))} ori față de Bitcoin` : ` Prețul a mers cu ${nf(Math.abs(r))}% mai ${r > 0 ? 'bine' : 'slab'} decât Bitcoin`;
   const fin = s > 52 && r < -4 ? ', deci a rămas în urma proiectului.' : s < 48 && r > 4 ? ', deci a luat-o înaintea proiectului.' : '.';
   return `are scorul ${s}${miscare}.${cauza}${pret}${fin}`;
 }
@@ -123,7 +125,7 @@ function alege(t, tineMinte = true) {
 function listaScoruri() {
   const M = S.date.monede.filter((m) => m.scor != null).sort((a, b) => (dScor(b) ?? -99) - (dScor(a) ?? -99) || b.scor - a.scor), sus = M.filter((m) => dScor(m) > 0).length, jos = M.filter((m) => dScor(m) < 0).length;
   document.getElementById('scoruri').innerHTML = `<h2>${sus === 0 ? 'Niciun scor nu a urcat' : sus === 1 ? 'Un scor a urcat' : `${sus} scoruri au urcat`}, ${jos === 0 ? 'niciunul nu a coborât' : jos === 1 ? 'unul a coborât' : `${jos} au coborât`}</h2><p class="sub">Schimbarea ${INPER[S.per]}, de la cea mai mare creștere la cea mai mare scădere. Galben înseamnă peste 50, albastru sub 50.</p>
-<ul class="scoruri">${M.map((m) => { const d = dScor(m); return `<li><a href="#${m.t}" aria-label="${esc(m.n)}: scor ${Math.round(m.scor)}, ${d == null ? 'fără istoric' : (d > 0 ? 'a urcat cu ' : 'a coborât cu ') + puncte(d)}"><span><span class="t">${m.t}</span><span class="n">${esc(m.n)}</span></span>${spark(m.ss, PER[S.per])}<span class="s">${Math.round(m.scor)}</span><span class="d ${cul(d)}">${d == null ? '–' : tri(d) + Math.abs(d)}</span></a></li>`; }).join('')}</ul>`;
+<ul class="scoruri">${M.map((m) => { const d = dScor(m); return `<li><a href="#${m.t}" aria-label="${esc(m.n)}: scor ${Math.round(m.scor)}, ${d == null ? 'fără istoric' : (d > 0 ? 'a urcat cu ' : 'a coborât cu ') + puncte(d)}"><span><span class="t">${m.t}</span><span class="n">${esc(m.n)}${m.semnale.filter((q) => q.s != null).length < 3 ? ', 2 semnale' : ''}</span></span>${spark(m.ss, PER[S.per])}<span class="s">${Math.round(m.scor)}</span><span class="d ${cul(d)}">${d == null ? '–' : tri(d) + Math.abs(d)}</span></a></li>`; }).join('')}</ul>`;
 }
 
 function tabel() {
@@ -153,21 +155,24 @@ function trepte(a, b) { const d = b - a, p = 10 ** Math.floor(Math.log10(d / 2))
 function deseneaza(el) {
   const c = G[el.dataset.g], W = el.clientWidth, H = c.h; if (!W || !c) return;
   if (c.scena) return scena(el, c, W, H);
-  const n = c.n, X = (i) => (i / Math.max(1, n - 1)) * W, jos = H - 22;
+  const n = c.n, jos = H - 22;
   const val = c.serii.flatMap((s) => s.v.filter((v) => v != null)); if (c.tine) val.push(...c.tine);
   let max = Math.max(...val), min = c.zero ? 0 : Math.min(...val); const varf = c.taie && max > c.taie ? c.taie : null; if (varf) max = varf;
   if (max === min) { max += Math.abs(max) * 0.05 || 1; min -= Math.abs(min) * 0.05; }
   if (!c.zero) { const p = (max - min) * 0.08; max += p; min -= p; }
   const sus = varf ? 24 : 6, Y = (v) => jos - ((Math.min(v, max) - min) / (max - min)) * (jos - sus);
-  let s = trepte(min, max).filter((v) => Y(v) > sus + 4 && Y(v) < jos - 6).map((v) => `<path d="M0 ${Y(v).toFixed(1)}H${W}" stroke="#F4F8F9" stroke-opacity=".12"/><text x="${W}" y="${(Y(v) - 4).toFixed(1)}" text-anchor="end" font-size="12.5" fill="#A9C6D6">${c.fmt(v)}</text>`).join('');
+  const tr0 = trepte(min, max).filter((v) => Y(v) > sus - 1 && Y(v) < jos - 6), L = W - Math.max(0, ...tr0.map((v) => c.fmt(v).length * 6.4 + 8)), X = (i) => (i / Math.max(1, n - 1)) * L; // la dreapta rămâne loc pentru scară
+  const lin = tr0.map((v) => `<path d="M0 ${Y(v).toFixed(1)}H${L.toFixed(1)}" stroke="#F4F8F9" stroke-opacity=".12"/>`).join('');
+  let s = tr0.map((v) => `<text x="${W}" y="${(Y(v) + 4.5).toFixed(1)}" text-anchor="end" font-size="12.5" fill="#A9C6D6">${c.fmt(v)}</text>`);
+  const et0 = s.join(''); s = lin;
   for (const q of c.serii) {
     if (q.bare) {
-      const l = W / n, g = l > 5 ? 2 : l > 2.4 ? 1 : 0, o = varf ? [...q.v.keys()].filter((i) => q.v[i] > varf) : [];
+      const l = L / n, g = l > 5 ? 2 : l > 2.4 ? 1 : 0, o = varf ? [...q.v.keys()].filter((i) => q.v[i] > varf) : [];
       const d = (f) => q.v.map((v, i) => (v == null || v <= 0 || !f(i) ? '' : `M${(i * l + g / 2).toFixed(1)} ${jos}V${Y(v).toFixed(1)}h${Math.max(0.6, l - g).toFixed(1)}V${jos}Z`)).join('');
       s += `<path d="${d((i) => !o.includes(i))}" fill="${q.c}" fill-opacity="${q.op ?? 1}"/>`;
       if (o.length) {
         s += `<path d="${d((i) => o.includes(i))}" fill="#F6D77C"/>`;
-        const et = []; for (const i of [...o].sort((a, b) => q.v[b] - q.v[a])) { const x = Math.max(52, Math.min(W - 52, (i + 0.5) * l)); if (et.length < 2 && et.every((e) => Math.abs(e - x) > 116)) { et.push(x); s += `<text x="${x.toFixed(1)}" y="14" text-anchor="middle" font-size="13" fill="#F6D77C">${c.fmt(q.v[i])}, ${dz(c.zi(i))}</text>`; } }
+        const et = []; for (const i of [...o].sort((a, b) => q.v[b] - q.v[a])) { const x = Math.max(52, Math.min(L - 40, (i + 0.5) * l)); if (et.length < 2 && et.every((e) => Math.abs(e - x) > 116)) { et.push(x); s += `<text x="${x.toFixed(1)}" y="14" text-anchor="middle" font-size="13" fill="#F6D77C">${c.fmt(q.v[i])}, ${dz(c.zi(i))}</text>`; } }
       }
     } else {
       const p = q.v.map((v, i) => (v == null ? null : [X(i), Y(v)])), l = cale(q.sare ? p.filter(Boolean) : p), a = p.filter(Boolean);
@@ -176,11 +181,11 @@ function deseneaza(el) {
     }
   }
   const an = c.zi(0) < c.zi(n - 1) - 200;
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}">${s}<path d="M0 ${jos}H${W}" stroke="#A9C6D6" stroke-opacity=".6"/><text x="0" y="${H - 5}" font-size="13" fill="#A9C6D6">${dz(c.zi(0), an)}</text><text x="${W}" y="${H - 5}" text-anchor="end" font-size="13" fill="#A9C6D6">${dz(c.zi(n - 1))}</text><path class="fir" d="" stroke="#F4F8F9" stroke-opacity=".8"/></svg>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}">${s}${et0}<path d="M0 ${jos}H${L.toFixed(1)}" stroke="#A9C6D6" stroke-opacity=".6"/><text x="0" y="${H - 5}" font-size="13" fill="#A9C6D6">${dz(c.zi(0), an)}</text><text x="${L.toFixed(1)}" y="${H - 5}" text-anchor="end" font-size="13" fill="#A9C6D6">${dz(c.zi(n - 1))}</text><path class="fir" d="" stroke="#F4F8F9" stroke-opacity=".8"/></svg>`;
   urmareste(el, (x) => {
-    const bare = c.serii[0].bare, i = Math.max(0, Math.min(n - 1, bare ? Math.floor((x / W) * n) : Math.round((x / W) * (n - 1)))), r = c.serii.filter((q) => q.nume && q.v[i] != null);
+    const bare = c.serii[0].bare, i = Math.max(0, Math.min(n - 1, bare ? Math.floor((x / L) * n) : Math.round((x / L) * (n - 1)))), r = c.serii.filter((q) => q.nume && q.v[i] != null);
     if (!r.length) return null;
-    return { x: bare ? ((i + 0.5) / n) * W : X(i), jos, t: r.map((q) => (r.length > 1 ? q.nume + ' ' : '') + c.fmt(q.v[i], true)).join(', '), z: c.saptamani ? `săptămâna până pe ${dz(c.zi(i), an)}` : dz(c.zi(i), an) };
+    return { x: bare ? ((i + 0.5) / n) * L : X(i), jos, t: r.map((q) => (r.length > 1 ? q.nume + ' ' : '') + c.fmt(q.v[i], true)).join(', '), z: c.saptamani ? `săptămâna până pe ${dz(c.zi(i), an)}` : dz(c.zi(i), an) };
   });
 }
 function urmareste(el, f) {
@@ -198,12 +203,12 @@ function urmareste(el, f) {
 function scena(el, c, W, H) {
   const v = c.v, n = v.length, pl = v.filter((x) => x != null), jp = H - 30, sus = Math.min(85, Math.max(66, Math.max(...pl) + 9)), jos = Math.max(0, Math.min(34, Math.min(...pl) - 9)), Y = (x) => ((sus - x) / (sus - jos)) * jp;
   const dr = W >= 900 ? 150 : 58, st = W >= 900 ? 64 : 0, X = (i) => st + (i / Math.max(1, n - 1)) * (W - dr - st), p = v.map((x, i) => (x == null ? null : [X(i), Y(x)])), u = p.findLast(Boolean), pr = p.find(Boolean), a = v.find((x) => x != null), z = pl.at(-1);
-  const benzi = BENZI.map(([q, w, k]) => { const t = w === 100 ? 0 : Math.max(0, Y(w)), b = q === 0 ? H : Math.min(H, Y(q)); return b > t && t < H ? `<rect x="0" y="${t.toFixed(1)}" width="${W}" height="${(b - t).toFixed(1)}" fill="var(--${k})"/>` : ''; }).join(''), an = n > 200;
+  const benzi = BENZI.map(([q, w, k]) => { const t = w === 100 ? 0 : Math.max(0, Y(w)), b = q <= jos ? H : Math.min(H, Y(q)); return b > t && w > jos ? `<rect x="0" y="${t.toFixed(1)}" width="${W}" height="${(b - t).toFixed(1)}" fill="var(--${k})"/>` : ''; }).join(''), an = n > 200;
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}">${benzi}<path d="M0 ${Y(50).toFixed(1)}H${W}" stroke="#0A2233" stroke-width="3"/>
-${[70, 60, 40, 30].filter((x) => x < sus - 4 && x > jos + 4).map((x) => `<text x="${W - 12}" y="${(Y(x) + 15).toFixed(1)}" text-anchor="end" font-size="13" font-weight="500" fill="${x <= 30 ? '#F4F8F9' : '#0A2233'}">${x}</text>`).join('')}
-<text x="${W - 12}" y="${(Y(50) - 8).toFixed(1)}" text-anchor="end" font-size="13" font-weight="600" fill="#0A2233">50</text>
+${[70, 60, 40, 30].filter((x) => x < sus - 4 && x > jos + 4 && Math.abs(Y(x) + 10 - u[1]) > 34).map((x) => `<text x="${W - 12}" y="${(Y(x) + 15).toFixed(1)}" text-anchor="end" font-size="13" font-weight="500" fill="${x <= 30 ? '#F4F8F9' : '#0A2233'}">${x}</text>`).join('')}
+${Math.abs(Y(50) - 13 - u[1]) > 34 ? `<text x="${W - 12}" y="${(Y(50) - 8).toFixed(1)}" text-anchor="end" font-size="13" font-weight="600" fill="#0A2233">50</text>` : ''}
 <path d="${cale(p)}" fill="none" stroke="#0A2233" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="${Math.max(6, pr[0]).toFixed(1)}" cy="${pr[1].toFixed(1)}" r="5" fill="#F4F8F9" stroke="#0A2233" stroke-width="2"/><text x="${(Math.max(6, pr[0]) + 4).toFixed(1)}" y="${(pr[1] + (pr[1] > 40 ? -13 : 25)).toFixed(1)}" font-family="Barlow Semi Condensed" font-weight="700" font-size="20" fill="${pr[1] - 16 > Y(30) ? '#F4F8F9' : '#0A2233'}">${Math.round(a)}</text>
+<circle cx="${Math.max(6, pr[0]).toFixed(1)}" cy="${pr[1].toFixed(1)}" r="5" fill="#F4F8F9" stroke="#0A2233" stroke-width="2"/><text x="${(Math.max(6, pr[0]) + 4).toFixed(1)}" y="${(pr[1] + (pr[1] < 40 || (pr[1] > Y(50) && pr[1] < Y(50) + 34) ? 26 : -13)).toFixed(1)}" font-family="Barlow Semi Condensed" font-weight="700" font-size="20" fill="${pr[1] - 16 > Y(30) ? '#F4F8F9' : '#0A2233'}">${Math.round(a)}</text>
 <circle cx="${(u[0] + 22).toFixed(1)}" cy="${u[1].toFixed(1)}" r="23" fill="${z > 50 && z > a ? '#C21E73' : '#F4F8F9'}" stroke="#0A2233" stroke-width="2"/><text x="${(u[0] + 22).toFixed(1)}" y="${(u[1] + 7).toFixed(1)}" text-anchor="middle" font-family="Barlow Semi Condensed" font-weight="700" font-size="20" fill="${z > 50 && z > a ? '#F4F8F9' : '#0A2233'}">${Math.round(z)}</text>
 <text x="${Math.max(12, st)}" y="${H - 10}" font-size="13" font-weight="500" fill="${jos < 30 ? '#F4F8F9' : '#0A2233'}">${dz(c.z0, an)}</text><text x="${(u[0]).toFixed(1)}" y="${H - 10}" text-anchor="end" font-size="13" font-weight="500" fill="${jos < 30 ? '#F4F8F9' : '#0A2233'}">${dz(c.z0 + n - 1)}</text><path class="fir" d="" stroke="#0A2233" stroke-width="1.5"/></svg>`;
   urmareste(el, (x) => { const i = Math.max(0, Math.min(n - 1, Math.round(((x - st) / (W - dr - st)) * (n - 1)))); return v[i] == null ? null : { x: X(i), jos: H, t: `Scor ${Math.round(v[i])}`, z: dz(c.z0 + i, an) }; });
@@ -218,6 +223,7 @@ function zileSauSaptamani(v, z0) { // peste un an de bare zilnice nu încape pe 
   return { v: s, n: s.length, zi: (i) => z0 + v.length - 1 - 7 * (s.length - 1 - i), saptamani: true };
 }
 const cuantila = (a, q) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : 0; };
+const deCand = (m) => (m.tanara?.[S.per] ? `de la lansare, pe ${dz(m.tanara[S.per], true, true)}` : INPER[S.per]), mare1 = (t) => t[0].toUpperCase() + t.slice(1);
 const cap2 = (r, sus, jos, la) => (Math.abs(r) < 5 ? la : r > 0 ? sus : jos);
 const semn = (m, k) => m.semnale.find((s) => s.k === k && s.s != null);
 const schimb = (v, n = PER[S.per]) => { const a = v.slice(-n - 1), x = a.find((q) => q != null), y = a.findLast((q) => q != null); return x > 0 && y != null ? (y / x - 1) * 100 : null; };
@@ -225,8 +231,9 @@ const schimb = (v, n = PER[S.per]) => { const a = v.slice(-n - 1), x = a.find((q
 function sectiuni(m, d) {
   const o = [], z0 = d.z0, N = d.scor.length, bloc = (t, p, c, e = '') => o.push(`<section class="gr"><h2>${t}</h2><p>${p}</p>${c}${e}</section>`), linie = (v) => ({ n: taiat(v).length, zi: (i) => z0 + N - taiat(v).length + i });
   { // preț
-    const a = taiat(d.pret), b = taiat(d.btc), i0 = a.findIndex((x) => x > 0), r = Math.round(relAcum(m) ?? 0), v = schimb(d.pret), w = schimb(d.btc);
-    bloc(r === 0 ? 'Prețul a mers ca Bitcoin' : r > 0 ? `A bătut Bitcoin cu ${nf(r)}%` : `A rămas în urma Bitcoin cu ${nf(-r)}%`, `Capitalizare ${mare(capAcum(m), '$')}, adică ${nf((capAcum(m) / btcCap()) * 100, capAcum(m) / btcCap() > 0.01 ? 1 : 2)}% din a lui Bitcoin. ${INPER[S.per][0].toUpperCase() + INPER[S.per].slice(1)}, ${m.t} ${v > 0 ? 'a câștigat' : 'a pierdut'} ${nf(Math.abs(v))}%, iar Bitcoin ${w > 0 ? 'a câștigat' : 'a pierdut'} ${nf(Math.abs(w))}%.`,
+    const a = taiat(d.pret), b = taiat(d.btc), i0 = a.findIndex((x) => x > 0), r = Math.round(relAcum(m) ?? 0), v = schimb(a), w = schimb(b.slice(i0));
+    const ori = (x) => `${nf(1 + x / 100)}${de(Math.round(1 + x / 100))} ori`, misc = (x) => (x >= 300 ? `a crescut de ${ori(x)}` : `${x > 0 ? 'a câștigat' : 'a pierdut'} ${nf(Math.abs(x))}%`);
+    bloc(r === 0 ? 'Prețul a mers ca Bitcoin' : r >= 300 ? `A crescut de ${ori(r)} față de Bitcoin` : r > 0 ? `A bătut Bitcoin cu ${nf(r)}%` : `A rămas în urma Bitcoin cu ${nf(-r)}%`, `Capitalizare ${mare(capAcum(m), '$')}, adică ${nf((capAcum(m) / btcCap()) * 100, capAcum(m) / btcCap() > 0.01 ? 1 : 2)}% din a lui Bitcoin. ${mare1(deCand(m))}, ${m.t} ${misc(v)}, iar Bitcoin ${misc(w)}.`,
       pune({ h: 190, aria: `Prețul ${m.t} și Bitcoin, pornind de la 100`, ...linie(d.pret), fmt: (x) => nf(x), serii: [{ v: b.map((x) => (x == null || i0 < 0 ? null : (x / b[i0]) * 100)), c: '#A9C6D6', g: 2, p: 1, sare: 1, nume: 'Bitcoin' }, { v: a.map((x) => (x == null ? null : (x / a[i0]) * 100)), c: '#F6D77C', sare: 1, nume: m.t }] }),
       `<div class="legenda"><span><i></i>${m.t}</span><span><i class="p"></i>Bitcoin</span><span class="sters">început = 100</span></div>`);
   }
@@ -239,7 +246,7 @@ function sectiuni(m, d) {
       pune({ h: 180, aria: ce + ' pe zi', ...q, zero: 1, fmt: (x) => mare(x), serii: [{ bare: 1, v: q.v, c: '#8FD3E6', op: q.saptamani ? 1 : 0.42, nume: ce }, ...(q.saptamani ? [] : [{ v: taiat(mv(d.adrese, 7)), c: '#8FD3E6' }])] })); }
   const sd = semn(m, 'devs');
   if (d.devs) { const pas = [], om = d.felDevs === 'oameni'; let w = null; for (let i = d.devs.length - 1; i >= 0; i--) if (d.devs[i] != null && (w == null || w - i >= 7)) { pas.unshift([i, d.devs[i]]); w = i; } const k = pas.slice(-Math.max(13, Math.ceil(PER[S.per] / 7)));
-    if (k.length > 3) bloc(sd ? cap2(sd.r, om ? 'Mai mulți dezvoltatori decât de obicei' : 'Se scrie mai mult cod decât de obicei', om ? 'Mai puțini dezvoltatori decât de obicei' : 'Se scrie mai puțin cod decât de obicei', om ? 'Dezvoltatori cât de obicei' : 'Se scrie cod cât de obicei') : 'Dezvoltatori', `${sd ? SEMNAL.devs.v(sd, m) + '.' : ''}${om ? '' : ' Se numără doar codul public de pe GitHub.'}`,
+    if (k.length > 3) bloc(!om ? 'Codul public de pe GitHub' : sd ? cap2(sd.r, om ? 'Mai mulți dezvoltatori decât de obicei' : 'Se scrie mai mult cod decât de obicei', om ? 'Mai puțini dezvoltatori decât de obicei' : 'Se scrie mai puțin cod decât de obicei', om ? 'Dezvoltatori cât de obicei' : 'Se scrie cod cât de obicei') : 'Dezvoltatori', om ? (sd ? SEMNAL.devs.v(sd, m) + '.' : '') : (() => { const x = Math.round(k.slice(-4).reduce((p, q) => p + q[1], 0)); return `${x === 1 ? 'O modificare' : `${x}${de(x)} modificări`} în ultimele 4 săptămâni. E prea puțin cod public ca să spună ceva despre proiect, așa că nu intră în scor.`; })(),
       pune({ h: 170, aria: om ? 'Dezvoltatori activi pe săptămână' : 'Modificări de cod pe săptămână', n: k.length, zi: (i) => z0 + k[i][0], saptamani: true, zero: 1, fmt: (x) => nf(x), serii: [{ bare: 1, v: k.map((x) => x[1]), c: sd && sd.r < 0 ? '#8FD3E6' : '#F6D77C', nume: 'Devs' }] })); }
   const sc = semn(m, 'capital');
   if (sc) { const sb = d.felCapital === 'stablecoin'; bloc(cap2(sc.r, sb ? 'Mai multe stablecoin-uri în rețea' : 'Mai mulți bani depuși', sb ? 'Mai puține stablecoin-uri în rețea' : 'Mai puțini bani depuși', sb ? 'Stablecoin-uri cât de obicei' : 'Bani depuși cât de obicei'), `${SEMNAL.capital.v(sc)}.`, pune({ h: 170, aria: sb ? 'Stablecoin-uri în rețea' : 'Bani depuși', ...linie(d.capital), zero: 1, fmt: (x) => mare(x, '$'), serii: [{ v: taiat(d.capital), c: sc.r < 0 ? '#8FD3E6' : '#F6D77C', arie: 1, sare: 1, nume: 'Bani' }] })); }
@@ -249,11 +256,11 @@ function sectiuni(m, d) {
       k < 3 ? '' : pune({ h: 160, aria: ce, ...linie(cont), fmt: (x) => mare(x), serii: [{ v: taiat(cont), c: s >= 0 ? '#F6D77C' : '#8FD3E6', sare: 1, nume: ce }] })); }
   { const v = d.versiuni, plan = v.flatMap((x) => (x.plan || []).filter((p) => p.t > Date.now()).map((p) => ({ ...p, v: x }))).sort((a, b) => a.t - b.t)[0], azi = Math.floor(Date.now() / ZI);
     if (v.length) { const r = v.slice(0, 4).reverse(), u = v[0], zile = azi - u.z;
-      bloc(plan ? `Urmează un upgrade pe ${dz(Math.floor(plan.t / ZI), false, true)}` : zile < 45 ? 'A lansat o versiune nouă' : 'Nicio versiune nouă de mult timp', plan ? `Data vine din notele versiunii ${esc(plan.v.tag)}, pe GitHub.` : `Ultima, ${esc(u.tag)}, a apărut ${zile <= 0 ? 'azi' : zile === 1 ? 'ieri' : `acum ${zile}${de(zile)} zile`}. Lista vine de pe GitHub.`,
-        `<ol class="pasi">${r.map((x) => `<li><small>${dz(x.z, azi - x.z > 300, true)}</small><b><a href="${esc(x.url)}" rel="noopener">${esc(x.nume.length > 60 ? x.tag : x.nume)}</a></b></li>`).join('')}${plan ? `<li class="vine"><small>${dz(Math.floor(plan.t / ZI), true, true)}${plan.ora ? ', ora ' + ora(plan.t) : ''}</small><b>Upgrade${plan.nume ? ' ' + esc(plan.nume) : ''} pe rețeaua principală</b></li>` : ''}</ol>`); } }
+      bloc(plan ? `Urmează un upgrade pe ${dz(Math.floor(plan.t / ZI), false, true)}` : zile < 45 ? 'A lansat o versiune nouă' : 'Nicio versiune nouă de mult timp', plan ? `Data vine din notele versiunii ${esc(numeV(plan.v))}, pe GitHub.` : `Ultima, ${esc(numeV(u))}, a apărut ${zile <= 0 ? 'azi' : zile === 1 ? 'ieri' : `acum ${zile}${de(zile)} zile`}. Lista vine de pe GitHub.`,
+        `<ol class="pasi">${r.map((x) => `<li><small>${dz(x.z, azi - x.z > 300, true)}</small><b><a href="${esc(x.url)}" rel="noopener">${esc(numeV(x))}</a></b></li>`).join('')}${plan ? `<li class="vine"><small>${dz(Math.floor(plan.t / ZI), true, true)}${plan.ora ? ', ora ' + ora(plan.t) : ''}</small><b>Upgrade${plan.nume ? ' ' + esc(plan.nume) : ''} pe rețeaua principală</b></li>` : ''}</ol>`); } }
   { const sl = (d.salturi || []).filter(([z]) => z > z0 + N - 200).at(-1), salt = sl ? ` Pe ${dz(sl[0], false, true)}, CoinGecko a schimbat oferta cu ${pct(sl[1])} într-o zi; pare o corecție, așa că nu o socotesc.` : '';
     const s = semn(m, 'oferta'), q = m.tot ? (m.circ / m.tot) * 100 : null, r = s?.r ?? 0;
-    bloc(r > 5 ? 'Apar multe monede noi' : r > 0.5 ? 'Apar puține monede noi' : r < -0.5 ? 'Sunt tot mai puține monede' : 'Aproape deloc monede noi', `${s ? SEMNAL.oferta.v(s) : ''}, după ritmul din ultimele 6 luni.${salt} ${mare(m.circ)} ${m.t} sunt pe piață${q ? (q > 99.5 ? ', adică toate.' : `, din ${mare(m.tot)}.`) : '.'}`, q ? `<div class="plin"><div><i style="width:${q.toFixed(1)}%"></i></div><span class="nr" style="font-weight:600;font-size:20px">${nf(q)}%</span></div>` : ''); }
+    bloc(r > 5 ? 'Apar multe monede noi' : r > 0.5 ? 'Apar puține monede noi' : r < -0.5 ? 'Sunt tot mai puține monede' : 'Aproape deloc monede noi', `${s ? SEMNAL.oferta.v(s) : ''}, după ritmul din ultimele 6 luni.${salt} ${mare(m.circ)} ${m.t} sunt pe piață${q ? (q > 99.5 ? ', adică toate.' : `, din ${pc(mare(m.tot))}`) : '.'}`, q ? `<div class="plin"><div><i style="width:${q.toFixed(1)}%"></i></div><span class="nr" style="font-weight:600;font-size:20px">${nf(q)}%</span></div>` : ''); }
   if (d.oi) { const s = schimb(d.oi, Math.min(PER[S.per], 178)), v = d.oi.findLast((x) => x != null), f = S.date.fng, a = taiat(d.oi), i = a.findIndex((x) => x != null), k = a.slice(Math.max(0, i));
     bloc(s == null || Math.abs(s) < 5 ? 'Traderii stau pe loc' : s > 0 ? 'Mai multe contracte deschise' : 'Mai puține contracte deschise', `Pe OKX sunt deschise contracte de ${mare(v)} ${m.t}, ${s == null ? '' : `cu ${nf(Math.abs(s))}% mai ${s >= 0 ? 'mult' : 'puțin'} decât la începutul graficului. `}${f ? `Indicele Fear & Greed pentru toată piața e la ${f.v}.` : ''}`, pune({ h: 160, aria: 'Contracte deschise pe OKX', n: k.length, zi: (j) => z0 + N - k.length + j, zero: 1, fmt: (x) => mare(x), serii: [{ v: k, c: s >= 0 ? '#F6D77C' : '#8FD3E6', arie: 1, sare: 1, nume: 'Contracte' }] })); }
   return o.join('');
@@ -263,14 +270,14 @@ async function moneda(t) {
   const m = S.date.monede.find((x) => x.t === t); if (!m) { location.hash = ''; return; }
   if (!S.pag[t]) { try { S.pag[t] = await (await fetch(`m/${t}.json?${encodeURIComponent(S.date.la)}`)).json(); } catch { app.innerHTML = `<p class="incarca">Nu am putut încărca ${esc(m.n)}. Verifică internetul și încearcă din nou.</p>`; return; } if (location.hash.slice(1) !== t) return; }
   const d = S.pag[t], ds = dScor(m), s = Math.round(m.scor); G.length = 0; m.fc = d.felCapital; m.fd = d.felDevs;
-  const act = m.semnale.filter((q) => q.s != null), lip = m.semnale.filter((q) => q.s == null), rand = (q) => { const x = SEMNAL[q.k], v = Math.round(q.s), p = q.d[S.per], pp = Math.round(p); return `<li><div class="cap">${tri(v >= 55 ? 1 : v <= 45 ? -1 : 0)}<span>${x.n(m)}</span><span class="nr">${v}</span></div><p>${x.v(q, m)}.${p == null ? '' : pp === 0 ? ` Scorul nu s-a schimbat din cauza asta ${INPER[S.per]}.` : ` ${INPER[S.per][0].toUpperCase() + INPER[S.per].slice(1)}, a ${pp > 0 ? 'urcat' : 'coborât'} scorul cu ${puncte(pp)}.`}</p><div class="masura"><i style="background:var(--${v >= 50 ? 'sus' : 'jos'});${v >= 50 ? `left:50%;width:${v - 50}%` : `right:50%;width:${50 - v}%`}"></i></div></li>`; };
+  const act = m.semnale.filter((q) => q.s != null), lip = m.semnale.filter((q) => q.s == null), rand = (q) => { const x = SEMNAL[q.k], v = Math.round(q.s), p = q.d[S.per], pp = Math.round(p); return `<li><div class="cap">${tri(v >= 55 ? 1 : v <= 45 ? -1 : 0)}<span>${x.n(m)}</span><span class="nr">${v}</span></div><p>${x.v(q, m)}.${p == null ? '' : pp === 0 ? ` Scorul nu s-a schimbat din cauza asta ${INPER[S.per]}.` : ` ${mare1(INPER[S.per])}, a ${pp > 0 ? 'urcat' : 'coborât'} scorul cu ${puncte(pp)}.`}</p><div class="masura"><i style="background:var(--${v >= 50 ? 'sus' : 'jos'});${v >= 50 ? `left:50%;width:${v - 50}%` : `right:50%;width:${50 - v}%`}"></i></div></li>`; };
   const grupe = [['Ce îl ridică', act.filter((q) => q.s >= 55).sort((a, b) => b.s - a.s)], ['Ce îl trage în jos', act.filter((q) => q.s <= 45).sort((a, b) => a.s - b.s)], ['Ce merge ca de obicei', act.filter((q) => q.s > 45 && q.s < 55).sort((a, b) => b.s - a.s)]].filter(([, l]) => l.length), sir = taiat(d.scor);
   app.innerHTML = `<header class="cer lat"><div class="bara"><a class="inapoi" href="#"><svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 1.5L1.5 7.5L7.5 13.5"/></svg>Toate monedele</a>${semnViu()}</div>
-<div class="capm"><div><h1 class="nume">${esc(m.n)}</h1><div class="pret"><span data-pret="${t}">${pretTxt(pretAcum(m))}</span><small><span data-btc="${t}">${btcTxt(pretAcum(m) / btcAcum())}</span> BTC, <span data-rel="${t}">${pct(relAcum(m) == null ? null : Math.round(relAcum(m)))}</span> față de Bitcoin ${INPER[S.per]}</small></div></div>
-<div class="scormare"><div class="v" aria-label="Scor ${s} din 100">${m.scor == null ? '–' : s}</div><div><div class="x">${ds == null ? 'Încă fără istoric' : ds === 0 ? `La fel ca ${ACUM[S.per]}` : `<svg width="16" height="15" viewBox="0 0 12 11" aria-hidden="true"><path d="${ds > 0 ? 'M6 0L12 11H0Z' : 'M6 11L0 0H12Z'}" fill="currentColor"/></svg>${puncte(ds)} ${INPER[S.per]}`}</div><div class="c">Scor din 100. ${s > 55 ? 'Merge mai bine decât în ultimul an.' : s < 45 ? 'Merge mai slab decât în ultimul an.' : 'Merge cam ca în ultimul an.'}</div></div></div></div>${butoanePer()}</header>
+<div class="capm"><div><h1 class="nume">${esc(m.n)}</h1><div class="pret"><span data-pret="${t}">${pretTxt(pretAcum(m))}</span><small><span data-btc="${t}">${btcTxt(pretAcum(m) / btcAcum())}</span> BTC, <span data-rel="${t}">${pct(relAcum(m) == null ? null : Math.round(relAcum(m)))}</span> față de Bitcoin ${deCand(m)}</small></div></div>
+<div class="scormare"><div class="v" aria-label="Scor ${s} din 100">${m.scor == null ? '–' : s}</div><div><div class="x">${ds == null ? (S.per === 2 ? 'Nu are încă un an de istoric' : 'Încă fără istoric') : ds === 0 ? `La fel ca ${ACUM[S.per]}` : `<svg width="16" height="15" viewBox="0 0 12 11" aria-hidden="true"><path d="${ds > 0 ? 'M6 0L12 11H0Z' : 'M6 11L0 0H12Z'}" fill="currentColor"/></svg>${puncte(ds)} ${INPER[S.per]}`}</div><div class="c">Scor din 100. ${s > 55 ? 'Merge mai bine decât în ultimul an.' : s < 45 ? 'Merge mai slab decât în ultimul an.' : 'Merge cam ca în ultimul an.'}</div></div></div></div>${butoanePer()}</header>
 ${sir.some((x) => x != null) ? pune({ scena: 1, h: innerWidth >= 900 ? 420 : 330, v: sir, z0: d.z0 + d.scor.length - sir.length, aria: `Evoluția scorului ${m.t} ${INPER[S.per]}: de la ${Math.round(sir.find((x) => x != null))} la ${s}` }) : ''}
 <div class="lat"><div class="grupuri">${grupe.map(([n, l]) => `<section class="grup"><h2>${n}</h2><ul class="semnale">${l.map(rand).join('')}</ul></section>`).join('')}</div>
-${lip.length ? `<p class="nota">Scorul ${m.t} e făcut din ${act.length} semnale. Nu am o sursă gratuită pentru ${lip.map((q) => LIPSA[q.k]).join(' și ')}.</p>` : ''}
+${lip.length ? `<p class="nota">Scorul ${m.t} e făcut din ${act.length === 2 ? 'doar 2 semnale, deci ia-l cu rezervă' : act.length + ' semnale'}. Nu am încă date gratuite bune pentru ${lista(lip.map((q) => (q.k === 'adrese' && tranz(m) ? 'tranzacții' : LIPSA[q.k])))}.</p>` : ''}
 <div class="grafice">${sectiuni(m, d)}</div></div>
 <footer class="lat jos-pag"><p class="nota">Date până pe ${dz(d.z0 + d.scor.length - 1, true, true)}. Scorul arată cum merge proiectul, nu încotro merge prețul. Nu e un sfat de investiții.</p></footer>`;
   document.querySelectorAll('[data-g]').forEach(deseneaza);
