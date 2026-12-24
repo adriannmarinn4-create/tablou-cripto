@@ -1,0 +1,67 @@
+name: Actualizare date
+
+# La fiecare 3 ore, la fiecare modificare pe main și la cerere, din fila Actions.
+# Cele mai multe surse au date noi o dată pe zi; prețul live îl ia aplicația direct.
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tot:
+        description: 'Citește din nou toate sursele, chiar dacă datele sunt recente'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: actualizare
+  cancel-in-progress: false
+
+jobs:
+  actualizare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Istoricul de la rularea trecută
+        run: |
+          git fetch --depth=1 origin site || true
+          git show FETCH_HEAD:brut.json > /tmp/vechi.json 2>/dev/null || echo '{}' > /tmp/vechi.json
+
+      - name: Colectează datele și calculează scorurile
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p site
+          cp -r app/. site/
+          touch site/.nojekyll
+          node scripts/colecteaza.mjs --out=site --vechi=/tmp/vechi.json ${{ inputs.tot && '--tot' || '' }}
+
+      - name: Publică pe ramura site
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd site
+          git init -q -b site
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Date $(date -u +'%Y-%m-%d %H:%M') UTC"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site
+
+      # GitHub oprește rulările programate după 60 de zile fără activitate pe main; reactivarea repornește numărătoarea.
+      - name: Ține rularea programată activă
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/actualizare.yml/enable" && echo "rularea programată rămâne activă" || echo "nu am putut reactiva rularea programată"
