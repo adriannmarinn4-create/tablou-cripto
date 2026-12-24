@@ -40,6 +40,7 @@ const tranz = (m) => m.t === 'SUI' || m.t === 'NEAR';
 const spune = (x, m) => (typeof x === 'function' ? x(m) : x);
 const LIPSA = { taxe: 'taxe', adrese: 'adrese active', capital: 'bani depuși', devs: 'dezvoltatori', oferta: 'ofertă' };
 
+const putine = (m) => m.semnale.filter((q) => q.s != null).length < 3;
 function poveste(m) {
   const d = dScor(m), r = Math.round(relAcum(m) ?? 0), s = Math.round(m.scor);
   const miscare = d == null ? '' : d === 0 ? `, la fel ca ${ACUM[S.per]}` : `, cu ${puncte(d)} mai ${d > 0 ? 'sus' : 'jos'} decât ${ACUM[S.per]}`;
@@ -125,7 +126,7 @@ function alege(t, tineMinte = true) {
 function listaScoruri() {
   const M = S.date.monede.filter((m) => m.scor != null).sort((a, b) => (dScor(b) ?? -99) - (dScor(a) ?? -99) || b.scor - a.scor), sus = M.filter((m) => dScor(m) > 0).length, jos = M.filter((m) => dScor(m) < 0).length;
   document.getElementById('scoruri').innerHTML = `<h2>${sus === 0 ? 'Niciun scor nu a urcat' : sus === 1 ? 'Un scor a urcat' : `${sus} scoruri au urcat`}, ${jos === 0 ? 'niciunul nu a coborât' : jos === 1 ? 'unul a coborât' : `${jos} au coborât`}</h2><p class="sub">Schimbarea ${INPER[S.per]}, de la cea mai mare creștere la cea mai mare scădere. Galben înseamnă peste 50, albastru sub 50.</p>
-<ul class="scoruri">${M.map((m) => { const d = dScor(m); return `<li><a href="#${m.t}" aria-label="${esc(m.n)}: scor ${Math.round(m.scor)}, ${d == null ? 'fără istoric' : (d > 0 ? 'a urcat cu ' : 'a coborât cu ') + puncte(d)}"><span><span class="t">${m.t}</span><span class="n">${esc(m.n)}${m.semnale.filter((q) => q.s != null).length < 3 ? ', 2 semnale' : ''}</span></span>${spark(m.ss, PER[S.per])}<span class="s">${Math.round(m.scor)}</span><span class="d ${cul(d)}">${d == null ? '–' : tri(d) + Math.abs(d)}</span></a></li>`; }).join('')}</ul>`;
+<ul class="scoruri">${M.map((m) => { const d = dScor(m); return `<li><a href="#${m.t}" aria-label="${esc(m.n)}: scor ${Math.round(m.scor)}, ${d == null ? 'fără istoric' : (d > 0 ? 'a urcat cu ' : 'a coborât cu ') + puncte(d)}"><span><span class="t">${m.t}</span><span class="n">${esc(m.n)}${putine(m) ? ' *' : ''}</span></span>${spark(m.ss, PER[S.per])}<span class="s">${Math.round(m.scor)}</span><span class="d ${cul(d)}">${d == null ? '–' : tri(d) + Math.abs(d)}</span></a></li>`; }).join('')}</ul>${M.some(putine) ? '<p class="nota">* Scor făcut din doar 2 semnale, de luat cu rezervă.</p>' : ''}`;
 }
 
 function tabel() {
@@ -196,7 +197,8 @@ function urmareste(el, f) {
     const l = t.offsetWidth / 2; t.style.left = Math.max(l + 4, Math.min(b.width - l - 4, r.x)) + 'px';
   };
   const ascunde = () => { el.querySelector('.bula-info')?.remove(); el.querySelector('.fir')?.setAttribute('d', ''); };
-  el.onpointermove = arata; el.onpointerdown = arata; el.onpointerleave = ascunde; el.onpointercancel = ascunde;
+  el.onpointermove = arata; el.onpointerdown = (e) => { document.querySelectorAll('[data-g]').forEach((x) => x !== el && x.ascunde?.()); arata(e); };
+  el.onpointerleave = (e) => e.pointerType === 'mouse' && ascunde(); el.onpointercancel = ascunde; el.ascunde = ascunde; // la atingere, balonul rămâne până atingi altceva
 }
 
 // graficul scorului: linia merge pe deasupra sau pe sub apă
@@ -296,6 +298,7 @@ document.addEventListener('click', (e) => {
   else if (D.grup) { S.grup = D.grup; tabel(); }
   else if (D.sort) { S.sort = D.sort; tabel(); }
 });
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('[data-g]')) document.querySelectorAll('[data-g]').forEach((x) => x.ascunde?.()); });
 let latime = innerWidth, tr; addEventListener('resize', () => { if (innerWidth === latime) return; latime = innerWidth; clearTimeout(tr); tr = setTimeout(() => (location.hash.slice(1) ? document.querySelectorAll('[data-g]').forEach(deseneaza) : harta()), 120); });
 document.fonts?.ready.then(() => { if (S.date && !location.hash.slice(1)) harta(); });
 
