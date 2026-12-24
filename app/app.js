@@ -230,12 +230,14 @@ const cap2 = (r, sus, jos, la) => (Math.abs(r) < 5 ? la : r > 0 ? sus : jos);
 const semn = (m, k) => m.semnale.find((s) => s.k === k && s.s != null);
 const schimb = (v, n = PER[S.per]) => { const a = v.slice(-n - 1), x = a.find((q) => q != null), y = a.findLast((q) => q != null); return x > 0 && y != null ? (y / x - 1) * 100 : null; };
 
+const ori = (x) => `${nf(1 + x / 100)}${de(Math.round(1 + x / 100))} ori`;
+function titluPret(m) { const r = Math.round(relAcum(m) ?? 0); return r === 0 ? 'Prețul a mers ca Bitcoin' : r >= 300 ? `A crescut de ${ori(r)} față de Bitcoin` : r > 0 ? `A bătut Bitcoin cu ${nf(r)}%` : `A rămas în urma Bitcoin cu ${nf(-r)}%`; }
 function sectiuni(m, d) {
   const o = [], z0 = d.z0, N = d.scor.length, bloc = (t, p, c, e = '') => o.push(`<section class="gr"><h2>${t}</h2><p>${p}</p>${c}${e}</section>`), linie = (v) => ({ n: taiat(v).length, zi: (i) => z0 + N - taiat(v).length + i });
   { // preț
-    const a = taiat(d.pret), b = taiat(d.btc), i0 = a.findIndex((x) => x > 0), r = Math.round(relAcum(m) ?? 0), v = schimb(a), w = schimb(b.slice(i0));
-    const ori = (x) => `${nf(1 + x / 100)}${de(Math.round(1 + x / 100))} ori`, misc = (x) => (x >= 300 ? `a crescut de ${ori(x)}` : `${x > 0 ? 'a câștigat' : 'a pierdut'} ${nf(Math.abs(x))}%`);
-    bloc(r === 0 ? 'Prețul a mers ca Bitcoin' : r >= 300 ? `A crescut de ${ori(r)} față de Bitcoin` : r > 0 ? `A bătut Bitcoin cu ${nf(r)}%` : `A rămas în urma Bitcoin cu ${nf(-r)}%`, `Capitalizare ${mare(capAcum(m), '$')}, adică ${nf((capAcum(m) / btcCap()) * 100, capAcum(m) / btcCap() > 0.01 ? 1 : 2)}% din a lui Bitcoin. ${mare1(deCand(m))}, ${m.t} ${misc(v)}, iar Bitcoin ${misc(w)}.`,
+    const a = taiat(d.pret), b = taiat(d.btc), i0 = a.findIndex((x) => x > 0), v = schimb(a), w = schimb(b.slice(i0));
+    const misc = (x) => (x >= 300 ? `a crescut de ${ori(x)}` : `${x > 0 ? 'a câștigat' : 'a pierdut'} ${nf(Math.abs(x))}%`);
+    bloc(`<span data-titlu="${m.t}">${titluPret(m)}</span>`, `Capitalizare ${mare(capAcum(m), '$')}, adică ${nf((capAcum(m) / btcCap()) * 100, capAcum(m) / btcCap() > 0.01 ? 1 : 2)}% din a lui Bitcoin. ${mare1(deCand(m))}, ${m.t} ${misc(v)}, iar Bitcoin ${misc(w)}.`,
       pune({ h: 190, aria: `Prețul ${m.t} și Bitcoin, pornind de la 100`, ...linie(d.pret), fmt: (x) => nf(x), serii: [{ v: b.map((x) => (x == null || i0 < 0 ? null : (x / b[i0]) * 100)), c: '#A9C6D6', g: 2, p: 1, sare: 1, nume: 'Bitcoin' }, { v: a.map((x) => (x == null ? null : (x / a[i0]) * 100)), c: '#F6D77C', sare: 1, nume: m.t }] }),
       `<div class="legenda"><span><i></i>${m.t}</span><span><i class="p"></i>Bitcoin</span><span class="sters">început = 100</span></div>`);
   }
@@ -287,7 +289,7 @@ ${lip.length ? `<p class="nota">Scorul ${m.t} e făcut din ${act.length === 2 ? 
 
 // ---------------------------------------------------------------- mers
 let locul = 0;
-async function ruta() { const t = location.hash.slice(1); if (!S.date) return; document.title = t ? `${t} · Tablou cripto` : 'Tablou cripto'; if (t) { await moneda(t); scrollTo(0, 0); } else { acasa(); scrollTo(0, locul); } }
+async function ruta() { const t = location.hash.slice(1); if (!S.date) return; document.title = t ? `${t}, Tablou cripto` : 'Tablou cripto'; if (t) { await moneda(t); scrollTo(0, 0); } else { acasa(); scrollTo(0, locul); } }
 addEventListener('hashchange', (e) => ruta(e));
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button,a'); if (!b) return;
@@ -309,7 +311,7 @@ async function live() {
     S.viu = await r.json(); S.viuLa = Date.now();
     for (const m of S.date.monede) {
       const scrie = (k, v, c) => document.querySelectorAll(`[data-${k}="${m.t}"]`).forEach((e) => { e.textContent = v; if (c && e.tagName === 'TD') e.className = c; }), r2 = relAcum(m);
-      scrie('pret', pretTxt(pretAcum(m))); scrie('cap', mare(capAcum(m), '$')); scrie('btc', btcTxt(pretAcum(m) / btcAcum())); scrie('rel', pct(r2 == null ? null : Math.round(r2)), cul(Math.round(r2 ?? 0)));
+      scrie('pret', pretTxt(pretAcum(m))); scrie('cap', mare(capAcum(m), '$')); scrie('btc', btcTxt(pretAcum(m) / btcAcum())); scrie('titlu', titluPret(m)); scrie('rel', pct(r2 == null ? null : Math.round(r2)), cul(Math.round(r2 ?? 0)));
     }
   } catch { if (S.viuLa && Date.now() - S.viuLa > 600000) S.viu = null; }
   document.querySelectorAll('[data-viu]').forEach((e) => { e.outerHTML = semnViu(); });
