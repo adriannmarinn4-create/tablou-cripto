@@ -1,16 +1,21 @@
-name: Proba surselor
+name: Proba colectorului
 on:
   push:
     branches: [proba]
 permissions:
-  contents: read
+  contents: write
 jobs:
   proba:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: node scripts/proba.mjs
+      - run: git fetch --depth=1 origin proba-date && git show FETCH_HEAD:brut.json > /tmp/vechi.json || echo '{}' > /tmp/vechi.json
+      - run: node scripts/colecteaza.mjs --out=/tmp/site --vechi=/tmp/vechi.json
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+      - run: |
+          cd /tmp/site && git init -q -b proba-date && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Date de probă" && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" proba-date
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
